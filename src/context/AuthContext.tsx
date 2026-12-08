@@ -1,6 +1,7 @@
 import { Session } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useState } from 'react';
+import { unregisterPushToken } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { Profile, Role } from '../types/database';
 
@@ -74,6 +75,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   const signOut = async () => {
+    await unregisterPushToken().catch(() => {}); // энэ утсанд мэдэгдэл ирэхээ болино
     await supabase.auth.signOut(); // SecureStore-оос session устгагдана
   };
 

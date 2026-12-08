@@ -1,15 +1,25 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LoadingView } from '../components/StateViews';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { registerPushToken, usePushNavigation } from '../lib/push';
 import { colors } from '../lib/theme';
 
 // Хамгаалалттай навигаци: session болон role-оос хамаарч ямар дэлгэц нээгдэхийг шийднэ
 function RootNavigator() {
   const { session, role, loading } = useAuth();
+  const userId = session?.user.id;
+  usePushNavigation();
+
+  // Нэвтэрсэн хэрэглэгч бүрийн push токеныг бүртгэнэ
+  useEffect(() => {
+    if (userId) registerPushToken().catch((e) => console.warn('Push бүртгэл:', (e as Error).message));
+  }, [userId]);
+
   if (loading) return <LoadingView text="Session шалгаж байна..." />;
 
   return (
