@@ -46,7 +46,8 @@
           "cameraPermission": "Баримтын зургийг авахын тулд камер ашиглана.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "financeapp",
     "owner": "giikhnaran",
