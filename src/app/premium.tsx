@@ -6,10 +6,10 @@ import { LoadingView } from '../components/StateViews';
 import { useFocusData } from '../hooks/useAsync';
 import { formatDate, formatMoney } from '../lib/format';
 import { confirmAction, showMessage } from '../lib/confirm';
+import { ORDER_STATUS } from '../lib/labels';
 import { colors } from '../lib/theme';
 import { createOrder, listMyOrders, PLANS } from '../services/premium';
 
-const STATUS = { pending: 'Хүлээгдэж буй', paid: 'Төлөгдсөн', cancelled: 'Цуцлагдсан' } as const;
 
 // Premium захиалга. Хамгаалалт-2-т QPay sandbox + webhook-оор төлөв 'paid' болно.
 export default function PremiumScreen() {
@@ -49,7 +49,7 @@ export default function PremiumScreen() {
       {data?.map((o) => (
         <View key={o.id} style={styles.row}>
           <Text style={{ flex: 1, color: colors.text }}>{PLANS[o.plan].title} · {formatDate(o.created_at)}</Text>
-          <Text style={{ color: o.status === 'paid' ? colors.income : colors.warning, fontWeight: '600' }}>{STATUS[o.status]}</Text>
+          <Text style={{ color: o.status === 'paid' ? colors.income : colors.warning, fontWeight: '600' }}>{ORDER_STATUS[o.status]}</Text>
         </View>
       ))}
     </ScrollView>

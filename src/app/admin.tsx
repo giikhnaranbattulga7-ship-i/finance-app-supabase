@@ -5,6 +5,7 @@ import { ErrorView, LoadingView } from '../components/StateViews';
 import { useFocusData } from '../hooks/useAsync';
 import { confirmAction, showMessage } from '../lib/confirm';
 import { formatDate, formatMoney, monthKey } from '../lib/format';
+import { ORDER_STATUS, PLAN_LABEL } from '../lib/labels';
 import { colors } from '../lib/theme';
 import { adminStats, setOrderStatus } from '../services/admin';
 
@@ -53,7 +54,7 @@ export default function AdminScreen() {
       <Text style={styles.h}>Захиалгууд</Text>
       {data.orders.map((o) => (
         <Card key={o.id}>
-          <Text style={{ color: colors.text, fontWeight: '600' }}>{o.plan} · {formatMoney(Number(o.amount))} · {o.status}</Text>
+          <Text style={{ color: colors.text, fontWeight: '600' }}>{PLAN_LABEL[o.plan]} · {formatMoney(Number(o.amount))} · {ORDER_STATUS[o.status]}</Text>
           <Text style={{ color: colors.muted, fontSize: 12 }}>{formatDate(o.created_at)} · {o.user_id.slice(0, 8)}</Text>
           {o.status === 'pending' ? <Button title="Төлөгдсөн болгох" variant="outline" onPress={() => markPaid(o.id)} style={{ marginTop: 8, height: 40 }} /> : null}
         </Card>
@@ -62,7 +63,7 @@ export default function AdminScreen() {
       {data.users.map((u) => (
         <View key={u.id} style={styles.userRow}>
           <Text style={{ flex: 1, color: colors.text }}>{u.full_name || '—'}</Text>
-          <Text style={{ color: u.role === 'admin' ? colors.primary : colors.muted }}>{u.role}{u.is_premium ? ' · premium' : ''}</Text>
+          <Text style={{ color: u.role === 'admin' ? colors.primary : colors.muted }}>{u.role === 'admin' ? 'Админ' : 'Хэрэглэгч'}{u.is_premium ? ' · Premium' : ''}</Text>
         </View>
       ))}
     </ScrollView>
