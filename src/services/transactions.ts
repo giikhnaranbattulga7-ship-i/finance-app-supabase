@@ -61,7 +61,7 @@ export async function createTransaction({ tagIds, ...input }: TxInput) {
 }
 
 export async function updateTransaction(id: string, { tagIds, ...input }: TxInput) {
-  const tx = unwrap(await supabase.from('transactions').update(input).eq('id', id).select().single());
+  const tx = unwrap(await supabase.from('transactions').update(input).eq('id', id).select().single()) as Transaction;
   await setTransactionTags(id, tagIds);
   return tx;
 }
