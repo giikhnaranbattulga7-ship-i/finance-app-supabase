@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Дэлгэц focus авах бүрд өгөгдлийг дахин ачаална (өөр дэлгэцээс засаад буцахад шинэчлэгдэнэ)
 export function useFocusData<T>(loader: () => Promise<T>, deps: unknown[] = []) {
@@ -8,19 +8,24 @@ export function useFocusData<T>(loader: () => Promise<T>, deps: unknown[] = []) 
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Сүүлийн loader-ийг ref-д хадгална. deps өөрчлөгдөхөд л дахин ачаална.
+  const loaderRef = useRef(loader);
+  useEffect(() => { loaderRef.current = loader; });
+  const depsKey = JSON.stringify(deps);
+
   const load = useCallback(async (isRefresh = false) => {
-    isRefresh ? setRefreshing(true) : setLoading(true);
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     setError(null);
     try {
-      setData(await loader());
+      setData(await loaderRef.current());
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, deps);
+  }, [depsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 

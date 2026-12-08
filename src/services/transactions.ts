@@ -13,6 +13,8 @@ export type TxFilter = {
   sort?: 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
   from?: string; // YYYY-MM-DD
   to?: string;
+  minAmount?: number;
+  maxAmount?: number;
 };
 
 export type TxInput = {
@@ -36,6 +38,8 @@ export async function listTransactions(filter: TxFilter, page = 0): Promise<Tran
   if (filter.search?.trim()) q = q.ilike('note', `%${filter.search.trim()}%`);
   if (filter.from) q = q.gte('occurred_at', filter.from);
   if (filter.to) q = q.lte('occurred_at', filter.to);
+  if (filter.minAmount != null) q = q.gte('amount', filter.minAmount);
+  if (filter.maxAmount != null) q = q.lte('amount', filter.maxAmount);
 
   switch (filter.sort ?? 'date_desc') {
     case 'date_asc': q = q.order('occurred_at', { ascending: true }); break;
@@ -61,7 +65,7 @@ export async function createTransaction({ tagIds, ...input }: TxInput) {
 }
 
 export async function updateTransaction(id: string, { tagIds, ...input }: TxInput) {
-  const tx = unwrap(await supabase.from('transactions').update(input).eq('id', id).select().single());
+  const tx = unwrap(await supabase.from('transactions').update(input).eq('id', id).select().single()) as Transaction;
   await setTransactionTags(id, tagIds);
   return tx;
 }

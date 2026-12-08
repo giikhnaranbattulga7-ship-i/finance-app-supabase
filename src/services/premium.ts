@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { PremiumOrder } from '../types/database';
-import { currentUserId, unwrap } from './helpers';
+import { unwrap } from './helpers';
 
 export const PLANS = {
   monthly: { title: 'Сарын', price: 9900 },
@@ -11,11 +11,23 @@ export async function listMyOrders(): Promise<PremiumOrder[]> {
   return unwrap(await supabase.from('premium_orders').select('*').order('created_at', { ascending: false }));
 }
 
-// Хамгаалалт-1: зөвхөн 'pending' захиалга үүснэ.
-// Хамгаалалт-2: Edge Function QPay нэхэмжлэх үүсгэж, webhook төлөвийг 'paid' болгоно.
-export async function createOrder(plan: keyof typeof PLANS) {
-  const user_id = await currentUserId();
-  return unwrap(
-    await supabase.from('premium_orders').insert({ user_id, plan, amount: PLANS[plan].price }).select().single(),
-  );
+// Edge Function «Хүлээгдэж буй» захиалга үүсгээд Stripe Checkout холбоос буцаана.
+// Үнийг сервер тогтооно. Төлөгдсөнийг stripe-webhook бичнэ.
+export async function startCheckout(plan: keyof typeof PLANS): Promise<string> {
+  const { data, error } = await supabase.functions.invoke<{ url?: string; error?: string }>('create-checkout', { body: { plan } });
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? error.message);
+  }
+  if (!data?.url) throw new Error(data?.error ?? 'Төлбөрийн холбоос ирсэнгүй');
+  return data.url;
+}
+
+// Захиалгын төлөв өөрчлөгдөхөд (webhook → paid) шууд мэдэгдэнэ
+export function watchMyOrders(userId: string, onChange: () => void) {
+  const channel = supabase
+    .channel(`orders-${userId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'premium_orders', filter: `user_id=eq.${userId}` }, onChange)
+    .subscribe();
+  return () => { supabase.removeChannel(channel); };
 }

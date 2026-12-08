@@ -1,7 +1,5 @@
-%% Authoritative source: supabase/schema.sql on this branch. Not a live-database export.
-%% 8 tables. account_balances is a security_invoker VIEW, not a ninth table.
-%% budgets.month is date (first day of the month). No statement_imports.
-%% premium_orders is schema only. It is not a working payment flow.
+%% Authoritative source: supabase/schema.sql + supabase/migrations/. Not a live-database export.
+%% 9 tables. account_balances is a security_invoker VIEW, not a table.
 erDiagram
   AUTH_USERS ||--|| PROFILES : "1:1"
   PROFILES ||--o{ ACCOUNTS : "1:N"
@@ -10,6 +8,7 @@ erDiagram
   PROFILES ||--o{ BUDGETS : "1:N"
   PROFILES ||--o{ TAGS : "1:N"
   PROFILES ||--o{ PREMIUM_ORDERS : "1:N"
+  PROFILES ||--o{ PUSH_TOKENS : "1:N (төхөөрөмж)"
   ACCOUNTS ||--o{ TRANSACTIONS : "1:N"
   CATEGORIES ||--o{ TRANSACTIONS : "1:N"
   CATEGORIES ||--o{ BUDGETS : "1:N"
@@ -41,12 +40,14 @@ erDiagram
     text type "income|expense"
     numeric amount "numeric(14,2) > 0"
     text note "<= 200"
-    date occurred_at }
+    date occurred_at
+    text receipt_path "Storage: receipts/user_id/id.jpg" }
   BUDGETS { uuid id PK
     uuid user_id FK
     uuid category_id FK
     date month
-    numeric limit_amount }
+    numeric limit_amount
+    timestamptz alerted_at "push нэг л удаа" }
   TAGS { uuid id PK
     uuid user_id FK
     text name }
@@ -57,5 +58,9 @@ erDiagram
     text plan
     numeric amount
     text status "pending|paid|cancelled"
-    text invoice_id
+    text invoice_id "Stripe session"
     timestamptz paid_at }
+  PUSH_TOKENS { text token PK
+    uuid user_id FK
+    text platform "ios|android"
+    timestamptz updated_at }

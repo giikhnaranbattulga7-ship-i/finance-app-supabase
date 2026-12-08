@@ -1,0 +1,9 @@
+# Supabase CLI тохиргоо (зөвхөн Edge Functions deploy-д)
+project_id = "rahymsygjwytwludoucq"
+
+[functions.create-checkout]
+verify_jwt = true
+
+# Stripe дуудна. JWT биш, Stripe-ийн гарын үсгээр шалгана.
+[functions.stripe-webhook]
+verify_jwt = false

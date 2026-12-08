@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { Input } from '../../components/Input';
@@ -10,6 +10,7 @@ import { colors } from '../../lib/theme';
 import { moneyToStore, todayISO, validateAmount, validateDate } from '../../lib/validation';
 import { listAccounts } from '../../services/accounts';
 import { listCategories } from '../../services/categories';
+import { pickReceipt, receiptUrl, removeReceipt, uploadReceipt } from '../../services/receipts';
 import { listTags } from '../../services/tags';
 import { createTransaction, deleteTransaction, getTransaction, updateTransaction } from '../../services/transactions';
 import { AccountBalance, Category, Tag, TxType } from '../../types/database';
@@ -28,6 +29,10 @@ export default function TransactionForm() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [tagIds, setTagIds] = useState<string[]>([]);
+  // Баримтын зураг: хадгалсан зам, харуулах зураг, шинээр сонгосон файл
+  const [receiptPath, setReceiptPath] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [newReceipt, setNewReceipt] = useState<string | null>(null);
 
   const [accounts, setAccounts] = useState<AccountBalance[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -57,6 +62,10 @@ export default function TransactionForm() {
           setCategoryId(tx.category_id);
           setTagIds(tx.transaction_tags?.map((t) => t.tag.id) ?? []);
           setShowExtra(Boolean(tx.note?.trim() || tx.transaction_tags?.length));
+          if (tx.receipt_path) {
+            setReceiptPath(tx.receipt_path);
+            setPreview(await receiptUrl(tx.receipt_path).catch(() => null));
+          }
         }
       } catch (e) {
         setLoadError((e as Error).message);
@@ -68,6 +77,23 @@ export default function TransactionForm() {
 
   const toggleTag = (tagId: string) =>
     setTagIds((prev) => (prev.includes(tagId) ? prev.filter((t) => t !== tagId) : [...prev, tagId]));
+
+  const choosePhoto = async (source: 'camera' | 'library') => {
+    try {
+      const uri = await pickReceipt(source);
+      if (uri) { setNewReceipt(uri); setPreview(uri); }
+    } catch (err) {
+      showMessage('Зураг', (err as Error).message);
+    }
+  };
+
+  const clearPhoto = () => { setNewReceipt(null); setPreview(null); };
+
+  // Гүйлгээ хадгалагдсаны дараа зургийг Storage руу илгээх эсвэл устгана
+  const saveReceipt = async (txId: string) => {
+    if (newReceipt) await uploadReceipt(txId, newReceipt);
+    else if (!preview && receiptPath) await removeReceipt(txId, receiptPath);
+  };
 
   const onSave = async () => {
     const e: Errors = {
@@ -86,8 +112,12 @@ export default function TransactionForm() {
     };
     setSaving(true);
     try {
-      if (isNew) await createTransaction(input);
-      else await updateTransaction(id, input);
+      const tx = isNew ? await createTransaction(input) : await updateTransaction(id, input);
+      try {
+        await saveReceipt(tx.id);
+      } catch (err) {
+        showMessage('Гүйлгээ хадгалагдсан', `Зураг хадгалагдсангүй: ${(err as Error).message}`);
+      }
       router.back();
     } catch (err) {
       showMessage('Хадгалж чадсангүй', (err as Error).message);
@@ -99,6 +129,7 @@ export default function TransactionForm() {
   const onDelete = () =>
     confirmAction('Гүйлгээ устгах', 'Энэ гүйлгээг устгахдаа итгэлтэй байна уу?', async () => {
       try {
+        if (receiptPath) await removeReceipt(id, receiptPath).catch(() => {});
         await deleteTransaction(id);
         router.back();
       } catch (err) {
@@ -142,6 +173,19 @@ export default function TransactionForm() {
 
         <Input label="Огноо (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-11-05" error={errors.date} />
 
+        <Text style={styles.label}>Баримтын зураг</Text>
+        {preview ? (
+          <>
+            <Image source={{ uri: preview }} style={styles.receipt} resizeMode="contain" accessibilityLabel="Баримтын зураг" />
+            <Button title="Зураг хасах" variant="ghost" onPress={clearPhoto} />
+          </>
+        ) : (
+          <View style={styles.photoRow}>
+            {Platform.OS !== 'web' ? <Button title="Камер" variant="outline" onPress={() => choosePhoto('camera')} style={styles.photoBtn} /> : null}
+            <Button title="Цомгоос" variant="outline" onPress={() => choosePhoto('library')} style={styles.photoBtn} />
+          </View>
+        )}
+
         <Pressable accessibilityRole="button" onPress={() => setShowExtra((open) => !open)} style={styles.extra}>
           <Text style={styles.extraText}>{showExtra ? 'Нэмэлтээ хаах' : 'Нэмэлт: тэмдэглэл, шошго'}</Text>
         </Pressable>
@@ -172,4 +216,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, color: colors.muted, marginBottom: 6, fontWeight: '500' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 },
   error: { color: colors.text, fontSize: 12, marginBottom: 10 },
+  receipt: { width: '100%', height: 240, borderRadius: 12, backgroundColor: colors.card, marginBottom: 4 },
+  photoRow: { flexDirection: 'row', gap: 10, marginBottom: 8 },
+  photoBtn: { flex: 1 },
 });

@@ -1,100 +1,132 @@
 # Z Money
 
-Хувийн орлого, зарлагаа гараар бүртгэж, сарын төсвөө хардаг апп. SWM231 мобайл програмчлалын бие даалт, Хамгаалалт-1.
+Хувийн орлого, зарлагаа бүртгэж, сарын төсвөө хянадаг мобайл апп. SWM231 Мобайл програмчлал, улирлын бие даалт (Хамгаалалт-2).
 
-Зорилго: оюутан мөнгөө хаана зарцуулж байгаагаа нэг дэлгэцээс харж, өөрийн өгөгдлөө Supabase дээр, бусдынхаас тусдаа хадгална. Нэр нь Z Money. Өнгө нь хар `#000000`, карт `#121212`, цагаан үсэг, ногоон `#00BA7C`. Ногоон товч дээр хар үсэг.
+**Асуудал.** Банкны апп зөвхөн тухайн банкныхаа гүйлгээг харуулдаг. Бэлэн мөнгө, өөр банкны данс, ангиллын төсөв нэг дор нэгддэггүй.
+**Шийдэл.** Z Money бүх дансны үлдэгдлийг MNT-ээр нэгтгэж, гүйлгээг ангилал, шошгоор бүртгэнэ. Ангилал бүрт сарын төсөв тавьж, хэтэрвэл push мэдэгдэл илгээнэ.
 
-## Асуудал ба шийдэл
+Дизайн: хар `#000000`, карт `#121212`, цагаан үсэг, ногоон `#00BA7C`. Жишээ, хуурамч өгөгдөл байхгүй.
 
-Банкны апп зөвхөн тухайн банкны гүйлгээг харуулдаг. Бэлэн мөнгө, өөр данс, ангиллын төсөв тэнд нэгддэггүй. Z Money данс бүрийн үлдэгдлийг MNT-ээр нэгтгэж, гүйлгээг ангилал болон шошгоор бүртгэж, ангилал бүрт сарын төсөв тавина. Ханш байхгүй. MNT биш валют тусдаа тоогоор гарна.
+## Боломжууд
 
-Гурван таб:
-
-- **Нүүр** — нийт MNT үлдэгдэл, энэ сарын цэвэр (орлого − зарлага), төсвөөс үлдсэн. Дараа нь сүүлийн 5 гүйлгээ.
-- **Гүйлгээ** — жагсаалт, тэмдэглэлээр хайлт, орлого/зарлага. Эрэмбэ ба ангилал «Эрэмбэ, ангилал» товчны ард. Доош татахад шинэчлэгдэнэ, гүйлгэх тусам дараагийн хуудас ачаална.
-- **Төсөв** — ангилал бүрийн үлдсэн дүн, явцын зурвас, зарцуулсан / хязгаар. Хэтэрвэл «Хэтэрсэн» гэж бичнэ.
-
-Гүйлгээ нэмэхэд төрөл, дүн, данс, ангилал, огноо харагдана. Тэмдэглэл ба шошго «Нэмэлт» товчны ард. Засахад тэмдэглэл эсвэл шошго байвал тэр хэсэг нээлттэй гарна.
-
-## Хэрэглэгчийн төрөл
-
-| Төрөл | Юу хийж чадах вэ |
+| Шаардлага | Хэрэгжүүлэлт |
 |---|---|
-| Зочин | Бүртгэлгүйгээр үндсэн ангиллыг хайж, шүүнэ. Үлдэгдэл харахгүй. |
-| Хэрэглэгч | Данс, гүйлгээ, төсөв, ангилал, шошгоо нэмж, засаж, устгана. Premium захиалга үүсгэнэ. |
-| Админ | Админ самбараас хэрэглэгч, захиалга, орлогын тоог жагсаалт ба сарын баганаар харна. |
-
-Данс, ангилал, шошго, гарах нь таб биш. Нүүрний профайл товчоос нээгдэнэ. Админ цэс зөвхөн `role = admin` үед гарна.
+| Бүртгэл ба эрх | Бүртгүүлэх, нэвтрэх, гарах, нууц үг сэргээх. Session `expo-secure-store`-д. `Stack.Protected`-оор зочин / хэрэглэгч / админ дэлгэц хамгаална. |
+| Өгөгдлийн сан | 9 хүснэгт (PK/FK, 1:N, N:M `transaction_tags`). ERD: `docs/erd.png`. |
+| CRUD | Данс, гүйлгээ, төсөв, ангилал, шошго. Форм шалгалттай, устгахаас өмнө баталгаажуулна. |
+| Камер ба зураг | Гүйлгээнд баримтын зураг: камер эсвэл цомгоос, 1280px болгож JPEG 60% шахна, урьдчилан харуулна, Storage `receipts`-д хадгална. |
+| Төлбөр | Stripe Checkout (test mode). Edge Function захиалга үүсгэнэ → Stripe → webhook → «Хүлээгдэж буй» нь «Төлөгдсөн» болно (realtime). |
+| Push мэдэгдэл | `expo-notifications`. Төсөв хэтрэх, төлбөр төлөгдөх үед Expo Push API-гаар (pg_net trigger). |
+| Хайлт ба шүүлт | Тэмдэглэлээр хайх, төрөл, ангилал, дүнгийн хүрээ, огнооны хүрээ, эрэмбэ. Infinite scroll, pull-to-refresh. |
+| Админ | Хэрэглэгч, гүйлгээ, захиалгын тоо, төлөгдсөн орлого, сарын бүртгэлийн график, төлбөрийн жагсаалт. |
+| UI/UX | Ачаалж буй, хоосон, алдааны төлөв, интернэт тасарсан мэдэгдэл (NetInfo). |
+| Аюулгүй байдал | Бүх хүснэгтэд RLS. Апп-д зөвхөн anon түлхүүр. Stripe түлхүүр зөвхөн Supabase function secrets-д. |
 
 ## Технологи
 
 | Хэсэг | Юу |
 |---|---|
 | Апп | React Native 0.88, Expo SDK 58, TypeScript, Expo Router (Stack + 3 таб) |
-| Сервер | Supabase Auth, PostgreSQL, RLS |
-| Session | `expo-secure-store` (утсан дээр Keychain / Keystore, web дээр localStorage) |
-| Бусад | NetInfo (интернэт тасарсан мэдэгдэл), `@expo/vector-icons` |
+| Backend | Supabase Auth, PostgreSQL, RLS, Storage, Realtime, Edge Functions (Deno), pg_net |
+| Төлбөр | Stripe Checkout test mode + webhook |
+| Build | EAS Build: Android APK (`preview`), iOS (`production`) |
 
-## 8 хүснэгт
-
-`account_balances` нь view. Хүснэгт биш.
+## Хүснэгтүүд
 
 | Хүснэгт | Холбоо |
 |---|---|
-| `profiles` | `auth.users`-тай 1:1. `role` нь guest, user, admin. |
-| `accounts` | Нэг хэрэглэгч олон данстай. 1:N. |
-| `categories` | `user_id` хоосон бол бүгдэд харагдах үндсэн ангилал. Өөрийн ангилал 1:N. |
-| `transactions` | Нэг данс олон гүйлгээтэй. 1:N. Ангилал руу бас 1:N. |
-| `budgets` | Нэг ангилал олон сарын төсөвтэй. 1:N. Нэг хэрэглэгч, нэг ангилал, нэг сар давхцахгүй. |
-| `tags` | Нэг хэрэглэгч олон шошготой. 1:N. |
-| `transaction_tags` | Гүйлгээ ба шошго олноос олон. Composite primary key. `user_id` багангүй. |
-| `premium_orders` | Нэг хэрэглэгч олон захиалгатай. 1:N. Төлөв pending, paid, cancelled. |
+| `profiles` | `auth.users`-тай 1:1. `role`: user, admin. `is_premium`. |
+| `accounts` | Хэрэглэгч 1:N данс |
+| `categories` | `user_id` хоосон бол үндсэн ангилал. Өөрийн ангилал 1:N |
+| `transactions` | Данс 1:N, ангилал 1:N. `receipt_path` нь Storage дахь зураг |
+| `budgets` | Ангилал 1:N сарын төсөв. `alerted_at` нь push нэг л удаа явуулна |
+| `tags` | Хэрэглэгч 1:N шошго |
+| `transaction_tags` | Гүйлгээ ба шошго N:M |
+| `premium_orders` | Хэрэглэгч 1:N захиалга. `pending` → `paid` / `cancelled`. `invoice_id` = Stripe session |
+| `push_tokens` | Хэрэглэгч 1:N төхөөрөмж |
 
-1:N жишээ: `accounts.id` → `transactions.account_id`. N:M жишээ: нэг гүйлгээ олон шошготой, нэг шошго олон гүйлгээнд орно. Завсрын хүснэгт нь `transaction_tags`.
+`account_balances` нь view (RLS-ийг хүндэтгэнэ).
 
-## RLS
+## Төлбөрийн урсгал
 
-8 хүснэгт дээр row level security асаалттай. Үндсэн дүрэм: `user_id = auth.uid()`. Хэрэглэгч зөвхөн өөрийн мөрийг уншиж, засаж, устгана.
+1. Апп → `create-checkout` Edge Function (хэрэглэгчийн JWT-тэй).
+2. Функц `premium_orders`-д «Хүлээгдэж буй» мөр үүсгэж, Stripe Checkout Session нээнэ. Үнийг сервер тогтооно.
+3. Апп Stripe-ийн төлбөрийн хуудсыг нээнэ (`expo-web-browser`).
+4. Stripe → `stripe-webhook` функц. Гарын үсгийг `STRIPE_WEBHOOK_SECRET`-ээр шалгаад захиалгыг «Төлөгдсөн» болгоно.
+5. Trigger `on_order_paid` хэрэглэгчийг Premium болгож, push илгээнэ. Апп realtime-аар төлөвийг шууд харуулна.
 
-`transactions` дээр данс нь ч өөрийнх байхыг хамт шалгана. `transaction_tags` дээр гүйлгээ ба шошго хоёулаа өөрийнх байна. Үндсэн ангиллыг зочин уншиж болно. `service_role` түлхүүр апп-д байхгүй.
+### Төлбөр туршиж үзэх
 
-## CRUD
+1. Туршилтын хэрэглэгчээр нэвтэрнэ → Профайл → **Premium болох** → **Төлөх**.
+2. Stripe хуудсанд карт: `4242 4242 4242 4242`, хугацаа дурын ирээдүйн огноо (ж: `12/34`), CVC `123`, ZIP `12345`.
+3. Төлсний дараа апп руу буцахад захиалга «Төлөгдсөн», профайл дээр Premium гарна. Админ самбарт төлбөр харагдана.
 
-Данс, гүйлгээ, төсөв, ангилал, шошгыг нэмж, харж, засаж, устгана. Форм хоосон дүн, буруу огноо, хоосон нэр, 200-аас урт тэмдэглэлийг хадгалахгүй. Устгах бүрд «Тийм / Болих» цонх гарна. Ачаалж буй, хоосон, алдааны төлөв болон интернэт тасарсан мэдэгдэл бий.
+Бодит мөнгө хасагдахгүй (Stripe test mode).
 
-## Expo Go дээр ажиллуулах
+## Туршилтын эрх
+
+Админ болон энгийн хэрэглэгчийн туршилтын эрхийг багшид тусад нь өгнө. Repo-д нууц үг байхгүй.
+
+## Ажиллуулах
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env   # Supabase URL ба anon түлхүүрээ бичнэ
 npx expo start
 ```
 
-`.env` дотор зөвхөн хоёр нийтийн утга:
+`.env` (зөвхөн нийтийн утга):
 
 ```bash
 EXPO_PUBLIC_SUPABASE_URL=https://YOUR-REF.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-`service_role` түлхүүрийг `.env` болон апп-ын кодонд бүү хий. Апп-ыг задалж уншиж болно. `.env` commit хийгдэхгүй.
+`service_role`, Stripe түлхүүрийг `.env` болон апп-ын кодонд хэзээ ч бүү хий. `.env` commit хийгдэхгүй.
 
-Утсан дээр Expo Go нээж, компьютертой нэг сүлжээнд QR уншина. Android дээр Expo Go 58 хэрэгтэй. Хуучин Play Store хувилбар SDK 58-тай таарахгүй байж болно.
+Push, камер, төлбөрийн буцах урсгалыг бодит утсан дээр (APK / TestFlight) шалгана. Expo Go-д push ажиллахгүй.
 
-## Нэвтрэлтийн чиглүүлэлт
+## Өгөгдлийн сан ба функц
 
-Энэ чиглүүлэлт засагдсан. Өөрчлөх шаардлагагүй.
+1. Supabase SQL Editor дээр `supabase/schema.sql`, `supabase/seed.sql` (үндсэн ангилал).
+2. `supabase/migrations/` доторх файлуудыг нэрийн дарааллаар.
+3. Edge Functions:
 
-`src/app/index.tsx` нь `/` хаягийг session байвал `/home`, байхгүй бол `/login` руу явуулна. Session шалгаж дууссаны дараа л дэлгэц нээгдэнэ. `Stack.Protected` нэвтрээгүй хүнд таб, нэвтэрсэн хүнд нэвтрэх дэлгэцийг хаадаг. Нууц үг сэргээх `reset-password` дэлгэц session-гүй нээлттэй, учир нь имэйлийн линк түүгээр орно.
+```bash
+npx supabase functions deploy create-checkout --project-ref YOUR-REF
+npx supabase functions deploy stripe-webhook --no-verify-jwt --project-ref YOUR-REF
+npx supabase secrets set STRIPE_SECRET_KEY=sk_test_... STRIPE_WEBHOOK_SECRET=whsec_... --project-ref YOUR-REF
+```
+
+4. Stripe Dashboard (test mode) → Webhooks → `https://YOUR-REF.supabase.co/functions/v1/stripe-webhook`, үйл явдал: `checkout.session.completed`, `checkout.session.expired`.
+
+## EAS Build
+
+Expo төсөл: `@giikhnaran/z-money`. `EXPO_PUBLIC_*` утгууд EAS Environment variables-д (development, preview, production).
+
+```bash
+npm install -g eas-cli
+eas login
+eas build -p android --profile preview      # APK, утсанд шууд суулгана
+eas build -p ios --profile production       # TestFlight (Apple Developer эрх шаардлагатай)
+eas submit -p ios --profile production
+```
+
+Android push-д Firebase (FCM) тохиргоо хэрэгтэй: `eas credentials` → Android → Google Service Account Key (FCM V1).
+
+## Шалгалт
+
+```bash
+npm run typecheck
+npm run lint
+npm run test:rls        # Auth + CRUD + RLS
+npm run test:defense2   # push токен, төсвийн анхааруулга, Storage RLS, checkout
+```
+
+Тестийн эрхийг орчны хувьсагчаар өгнө (скриптийн эхэнд бичсэн).
 
 ## Холбоос
 
-- Апп: https://z-money-giikhnaran.vercel.app
+- Web: https://z-money-giikhnaran.vercel.app
 - Figma: https://www.figma.com/design/BNT3uFJnOSpv7TdKDsNn6E
 - ERD: https://www.figma.com/board/qMLQgmvIpDX0IEIOGsaYRB
-
-Figma ба FigJam нь үзэл баримтлал. Аппын одоогийн хар дэлгэцийн зураг биш. ERD-г `supabase/schema.sql`-той тулгасан.
-
-## Хамгаалалт-2
-
-Камер, төлбөрийн webhook, push мэдэгдэл, EAS Build энэ шатад ороогүй. Тэд Хамгаалалт-2-ын шаардлага. `premium_orders` хүснэгт байгаа. Төлбөрийн цонх холбогдоогүй.

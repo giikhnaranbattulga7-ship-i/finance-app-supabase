@@ -1,55 +1,82 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { LoadingView } from '../components/StateViews';
+import { ErrorView, LoadingView } from '../components/StateViews';
+import { useAuth } from '../context/AuthContext';
 import { useFocusData } from '../hooks/useAsync';
 import { formatDate, formatMoney } from '../lib/format';
-import { confirmAction, showMessage } from '../lib/confirm';
+import { ORDER_STATUS } from '../lib/labels';
+import { showMessage } from '../lib/confirm';
 import { colors } from '../lib/theme';
-import { createOrder, listMyOrders, PLANS } from '../services/premium';
+import { listMyOrders, PLANS, startCheckout, watchMyOrders } from '../services/premium';
 
-const STATUS = { pending: 'Хүлээгдэж буй', paid: 'Төлөгдсөн', cancelled: 'Цуцлагдсан' } as const;
+type Plan = keyof typeof PLANS;
 
-// Premium захиалга. Хамгаалалт-2-т QPay sandbox + webhook-оор төлөв 'paid' болно.
+// Premium: Stripe Checkout (test mode) → webhook → «Хүлээгдэж буй» нь «Төлөгдсөн» болно
 export default function PremiumScreen() {
-  const { data, loading, reload } = useFocusData(listMyOrders);
-  const [busy, setBusy] = useState(false);
+  const { session, profile, refreshProfile } = useAuth();
+  const userId = session?.user.id;
+  const { data, loading, error, refreshing, refresh, reload } = useFocusData(listMyOrders);
+  const [busy, setBusy] = useState<Plan | null>(null);
 
-  const order = (plan: keyof typeof PLANS) =>
-    confirmAction('Захиалга үүсгэх', `${PLANS[plan].title} багц — ${formatMoney(PLANS[plan].price)}`, async () => {
-      setBusy(true);
-      try {
-        await createOrder(plan);
-        showMessage('Захиалга үүслээ', 'Төлөв: Хүлээгдэж буй. QPay төлбөр Хамгаалалт-2-т холбогдоно.');
-        reload();
-      } catch (e) {
-        showMessage('Алдаа', (e as Error).message);
-      } finally {
-        setBusy(false);
+  // Webhook төлөвийг өөрчлөхөд жагсаалт ба premium тэмдэг шууд шинэчлэгдэнэ
+  const onChange = useRef(() => {});
+  useEffect(() => { onChange.current = () => { reload(); refreshProfile(); }; });
+  useEffect(() => {
+    if (!userId) return;
+    return watchMyOrders(userId, () => onChange.current());
+  }, [userId]);
+
+  const pay = async (plan: Plan) => {
+    setBusy(plan);
+    try {
+      const url = await startCheckout(plan);
+      if (Platform.OS === 'web') {
+        window.location.assign(url);
+        return;
       }
-    });
+      await WebBrowser.openBrowserAsync(url); // хаагдахад энд буцаж ирнэ
+      reload();
+      refreshProfile();
+    } catch (e) {
+      showMessage('Төлбөр эхэлсэнгүй', (e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (loading && !data) return <LoadingView />;
+  if (error && !data) return <ErrorView message={error} onRetry={() => reload()} />;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
-      <Card style={{ backgroundColor: colors.primary }}>
-        <Text style={styles.heroTitle}>Premium</Text>
-        <Text style={styles.heroText}>• Хязгааргүй төсөв ба шошго{'\n'}• Сарын PDF тайлан{'\n'}• Баримтын зураг хадгалах</Text>
-      </Card>
-      {(Object.keys(PLANS) as (keyof typeof PLANS)[]).map((p) => (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+    >
+      {profile?.is_premium ? (
+        <Card style={{ backgroundColor: colors.primary }}>
+          <Text style={styles.heroTitle}>Premium идэвхтэй</Text>
+          <Text style={styles.heroText}>Төлбөр баталгаажсан.</Text>
+        </Card>
+      ) : null}
+
+      {(Object.keys(PLANS) as Plan[]).map((p) => (
         <Card key={p}>
           <Text style={styles.plan}>{PLANS[p].title} багц</Text>
           <Text style={styles.price}>{formatMoney(PLANS[p].price)}</Text>
-          <Button title="Захиалах" onPress={() => order(p)} loading={busy} />
+          <Button title="Төлөх" onPress={() => pay(p)} loading={busy === p} disabled={busy !== null} />
         </Card>
       ))}
+      <Text style={styles.note}>Stripe-ийн туршилтын орчин. Бодит мөнгө хасагдахгүй.</Text>
+
       <Text style={styles.h}>Миний захиалгууд</Text>
-      {loading && !data ? <LoadingView /> : null}
-      {data?.length === 0 ? <Text style={{ color: colors.muted }}>Захиалга алга</Text> : null}
+      {data?.length === 0 ? <Text style={styles.note}>Захиалга алга</Text> : null}
       {data?.map((o) => (
         <View key={o.id} style={styles.row}>
-          <Text style={{ flex: 1, color: colors.text }}>{PLANS[o.plan].title} · {formatDate(o.created_at)}</Text>
-          <Text style={{ color: o.status === 'paid' ? colors.income : colors.warning, fontWeight: '600' }}>{STATUS[o.status]}</Text>
+          <Text style={styles.rowText}>{PLANS[o.plan].title} · {formatDate(o.created_at)}</Text>
+          <Text style={{ color: o.status === 'paid' ? colors.primary : colors.muted, fontWeight: '600' }}>{ORDER_STATUS[o.status]}</Text>
         </View>
       ))}
     </ScrollView>
@@ -57,10 +84,13 @@ export default function PremiumScreen() {
 }
 
 const styles = StyleSheet.create({
+  content: { padding: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
   heroTitle: { color: colors.onAccent, fontSize: 24, fontWeight: '800', marginBottom: 6 },
   heroText: { color: colors.onAccent, lineHeight: 22 },
   plan: { fontSize: 16, fontWeight: '600', color: colors.text },
   price: { fontSize: 26, fontWeight: '800', color: colors.primary, marginVertical: 8 },
+  note: { color: colors.muted, marginBottom: 8 },
   h: { fontSize: 16, fontWeight: '700', marginVertical: 10, color: colors.text },
   row: { flexDirection: 'row', backgroundColor: colors.card, padding: 14, borderRadius: 12, marginBottom: 8 },
+  rowText: { flex: 1, color: colors.text },
 });
