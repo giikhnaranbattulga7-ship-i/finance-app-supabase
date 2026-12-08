@@ -1,23 +1,27 @@
 {
   "expo": {
     "name": "Z Money",
-    "slug": "finance-app-supabase",
+    "slug": "z-money",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "mn.giikhnaran.zmoney",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "mn.ufe.financeapp"
+      "package": "mn.giikhnaran.zmoney"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -30,6 +34,17 @@
       "expo-font",
       "expo-secure-store"
     ],
-    "scheme": "financeapp"
+    "scheme": "financeapp",
+    "owner": "giikhnaran",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "1dfca0a5-65a6-4798-a9cf-d901478aff99"
+      }
+    }
   }
 }
