@@ -1,17 +1,23 @@
 // Stripe → webhook → захиалгын төлөв автоматаар «Төлөгдсөн».
 // JWT шалгахгүй (Stripe дуудна), харин Stripe-ийн гарын үсгийг заавал шалгана.
-// Нууц: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (Supabase function secrets).
+// Нууц: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (private.app_config, эсвэл env).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@17';
 
-const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY');
-const WEBHOOK_SECRET = Deno.env.get('STRIPE_WEBHOOK_SECRET');
-const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY, { httpClient: Stripe.createFetchHttpClient() }) : null;
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
+async function getConfig(key: string): Promise<string | null> {
+  const fromEnv = Deno.env.get(key);
+  if (fromEnv) return fromEnv;
+  const { data } = await admin.rpc('get_app_config', { p_key: key });
+  return (data as string | null) ?? null;
+}
+
 Deno.serve(async (req) => {
-  if (!stripe || !WEBHOOK_SECRET) return new Response('Stripe secrets missing', { status: 500 });
+  const [secretKey, WEBHOOK_SECRET] = await Promise.all([getConfig('STRIPE_SECRET_KEY'), getConfig('STRIPE_WEBHOOK_SECRET')]);
+  if (!secretKey || !WEBHOOK_SECRET) return new Response('Stripe secrets missing', { status: 500 });
+  const stripe = new Stripe(secretKey, { httpClient: Stripe.createFetchHttpClient() });
   const signature = req.headers.get('stripe-signature');
   if (!signature) return new Response('Missing signature', { status: 400 });
 

@@ -1,5 +1,5 @@
 // Нэвтэрсэн хэрэглэгчид Premium захиалга үүсгээд Stripe Checkout (test mode) холбоос буцаана.
-// Нууц түлхүүр зөвхөн Supabase function secrets-д: STRIPE_SECRET_KEY.
+// Нууц түлхүүр: private.app_config (get_app_config RPC, зөвхөн service_role), эсвэл env STRIPE_SECRET_KEY.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@17';
 
@@ -16,8 +16,24 @@ function json(body: unknown, status = 200) {
   });
 }
 
-const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY');
-const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY, { httpClient: Stripe.createFetchHttpClient() }) : null;
+const serviceClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+// Нууц утгыг env-ээс, байхгүй бол private.app_config-оос уншина
+async function getConfig(key: string): Promise<string | null> {
+  const fromEnv = Deno.env.get(key);
+  if (fromEnv) return fromEnv;
+  const { data } = await serviceClient.rpc('get_app_config', { p_key: key });
+  return (data as string | null) ?? null;
+}
+
+let stripe: Stripe | null = null;
+async function getStripe(): Promise<Stripe | null> {
+  if (stripe) return stripe;
+  const key = await getConfig('STRIPE_SECRET_KEY');
+  if (!key) return null;
+  stripe = new Stripe(key, { httpClient: Stripe.createFetchHttpClient() });
+  return stripe;
+}
 
 // Үнийг сервер дээр тогтооно. Апп-аас ирсэн дүнд итгэхгүй.
 const PLANS = {
@@ -31,7 +47,8 @@ const APP_URL = Deno.env.get('APP_URL') ?? 'https://z-money-giikhnaran.vercel.ap
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
-  if (!stripe) return json({ error: 'Төлбөрийн тохиргоо дутуу (STRIPE_SECRET_KEY)' }, 500);
+  const stripeClient = await getStripe();
+  if (!stripeClient) return json({ error: 'Төлбөрийн тохиргоо дутуу (STRIPE_SECRET_KEY)' }, 500);
 
   // Хэрэглэгчийн JWT-ээр client үүсгэнэ → RLS хэрэглэгчийн эрхээр ажиллана
   const authHeader = req.headers.get('Authorization') ?? '';
@@ -55,7 +72,7 @@ Deno.serve(async (req) => {
 
   try {
     // 2) Stripe Checkout Session. MNT нь 2 оронтой валют тул ×100.
-    const session = await stripe.checkout.sessions.create({
+    const session = await stripeClient.checkout.sessions.create({
       mode: 'payment',
       line_items: [{ quantity: 1, price_data: { currency: 'mnt', unit_amount: amount * 100, product_data: { name } } }],
       client_reference_id: order.id,
@@ -67,8 +84,7 @@ Deno.serve(async (req) => {
     });
 
     // 3) Session id-г хадгална (хэрэглэгч order-оо засах эрхгүй тул service role)
-    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    await admin.from('premium_orders').update({ invoice_id: session.id }).eq('id', order.id);
+    await serviceClient.from('premium_orders').update({ invoice_id: session.id }).eq('id', order.id);
 
     return json({ url: session.url, orderId: order.id });
   } catch (e) {
