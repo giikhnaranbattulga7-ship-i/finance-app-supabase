@@ -39,7 +39,8 @@
     "test": "node --experimental-strip-types --test src/lib/finance.test.ts src/lib/routes.test.ts",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web",
-    "test:rls": "node scripts/rls-test.mjs"
+    "test:rls": "node scripts/rls-test.mjs",
+    "test:defense2": "node scripts/defense2-test.mjs"
   },
   "private": true
 }
