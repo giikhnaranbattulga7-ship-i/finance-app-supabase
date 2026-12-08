@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "718900148133",
+    "project_id": "z-money-20d8c",
+    "storage_bucket": "z-money-20d8c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:718900148133:android:4de00cfc406a110a825a4c",
+        "android_client_info": {
+          "package_name": "mn.giikhnaran.zmoney"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGXcHd5sqgQootlhmsqSbjVjyJKuqaVQM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
