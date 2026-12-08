@@ -32,7 +32,13 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#00BA7C"
+        }
+      ]
     ],
     "scheme": "financeapp",
     "owner": "giikhnaran",
