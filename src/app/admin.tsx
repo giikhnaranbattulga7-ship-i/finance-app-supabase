@@ -51,11 +51,14 @@ export default function AdminScreen() {
           ))}
         </View>
       </Card>
-      <Text style={styles.h}>Захиалгууд</Text>
+      <Text style={styles.h}>Төлбөр, захиалгууд</Text>
       {data.orders.map((o) => (
         <Card key={o.id}>
           <Text style={{ color: colors.text, fontWeight: '600' }}>{PLAN_LABEL[o.plan]} · {formatMoney(Number(o.amount))} · {ORDER_STATUS[o.status]}</Text>
-          <Text style={{ color: colors.muted, fontSize: 12 }}>{formatDate(o.created_at)} · {o.user_id.slice(0, 8)}</Text>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>
+            {formatDate(o.created_at)} · {o.user_id.slice(0, 8)}
+            {o.invoice_id ? ' · Stripe' : ''}{o.paid_at ? ` · төлсөн ${formatDate(o.paid_at)}` : ''}
+          </Text>
           {o.status === 'pending' ? <Button title="Төлөгдсөн болгох" variant="outline" onPress={() => markPaid(o.id)} style={{ marginTop: 8, height: 40 }} /> : null}
         </Card>
       ))}
