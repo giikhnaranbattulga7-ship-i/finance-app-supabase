@@ -8,6 +8,7 @@ import { EmptyView, ErrorView, LoadingView } from '../../components/StateViews';
 import { TransactionItem } from '../../components/TransactionItem';
 import { monthKey, monthLabel } from '../../lib/format';
 import { colors, radius } from '../../lib/theme';
+import { parseAmount, validateDate } from '../../lib/validation';
 import { listCategories } from '../../services/categories';
 import { listTransactions, PAGE_SIZE, TxFilter } from '../../services/transactions';
 import { Category, Transaction } from '../../types/database';
@@ -36,15 +37,26 @@ export default function TransactionsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
+  // Дүн ба огнооны хүрээ. Буруу утгыг үл тооно.
+  const [minText, setMinText] = useState('');
+  const [maxText, setMaxText] = useState('');
+  const [fromText, setFromText] = useState('');
+  const [toText, setToText] = useState('');
   const requestId = useRef(0); // хуучин хүсэлтийн хариу шинийг дарахаас сэргийлнэ
 
   // Хайлтыг 400ms debounce хийнэ — үсэг бүрд сервер рүү хүсэлт явуулахгүй
+  const [range, setRange] = useState<Pick<TxFilter, 'minAmount' | 'maxAmount' | 'from' | 'to'>>({});
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(search), 400);
+    const t = setTimeout(() => {
+      setDebounced(search);
+      const next = { minAmount: toAmount(minText), maxAmount: toAmount(maxText), from: validDate(fromText), to: validDate(toText) };
+      // Утга өөрчлөгдөөгүй бол дахин ачаалахгүй
+      setRange((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    }, 400);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, minText, maxText, fromText, toText]);
 
-  const filter: TxFilter = { search: debounced, type, categoryId, sort };
+  const filter: TxFilter = { search: debounced, type, categoryId, sort, ...range };
 
   const load = useCallback(async (nextPage: number, mode: 'initial' | 'more' | 'refresh') => {
     const id = ++requestId.current;
@@ -64,7 +76,7 @@ export default function TransactionsScreen() {
       setLoading(false); setLoadingMore(false); setRefreshing(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debounced, type, categoryId, sort]);
+  }, [debounced, type, categoryId, sort, range]);
 
   // Шүүлт өөрчлөгдөх эсвэл дэлгэц рүү буцаж ирэх бүрд эхний хуудсыг ачаална
   useFocusEffect(useCallback(() => { load(0, 'initial'); }, [load]));
@@ -81,7 +93,12 @@ export default function TransactionsScreen() {
   const visibleCats = categories.filter((c) => type === 'all' || c.type === type);
   const activeSort = SORTS.find((s) => s.key === sort)?.label;
   const activeCategory = categories.find((c) => c.id === categoryId)?.name;
-  const activeExtra = [sort !== 'date_desc' ? activeSort : null, activeCategory].filter(Boolean).join(' · ');
+  const activeRange = [
+    range.minAmount != null || range.maxAmount != null ? `${range.minAmount ?? 0}–${range.maxAmount ?? '∞'} ₮` : null,
+    range.from || range.to ? `${range.from ?? '…'} → ${range.to ?? '…'}` : null,
+  ];
+  const activeExtra = [sort !== 'date_desc' ? activeSort : null, activeCategory, ...activeRange].filter(Boolean).join(' · ');
+  const clearRange = () => { setMinText(''); setMaxText(''); setFromText(''); setToText(''); };
 
   return (
     <Screen title="Гүйлгээ">
@@ -98,8 +115,8 @@ export default function TransactionsScreen() {
           <Chip label="Орлого" active={type === 'income'} onPress={() => { setType('income'); setCategoryId(null); }} />
           <Chip label="Зарлага" active={type === 'expense'} onPress={() => { setType('expense'); setCategoryId(null); }} />
         </ScrollView>
-        <Pressable accessibilityRole="button" accessibilityLabel="Эрэмбэ, ангилал" onPress={() => setShowMore((open) => !open)} style={styles.more}>
-          <Text style={styles.moreText}>{showMore ? 'Шүүлтээ хаах' : 'Эрэмбэ, ангилал'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Шүүлт, эрэмбэ" onPress={() => setShowMore((open) => !open)} style={styles.more}>
+          <Text style={styles.moreText}>{showMore ? 'Шүүлтээ хаах' : 'Шүүлт, эрэмбэ'}</Text>
         </Pressable>
         {!showMore && activeExtra ? <Text style={styles.active}>{activeExtra}</Text> : null}
         {showMore ? (
@@ -113,6 +130,19 @@ export default function TransactionsScreen() {
                   onPress={() => setCategoryId(categoryId === c.id ? null : c.id)} />
               ))}
             </ScrollView>
+            <View style={styles.row}>
+              <RangeInput value={minText} onChangeText={setMinText} placeholder="Доод дүн" numeric />
+              <RangeInput value={maxText} onChangeText={setMaxText} placeholder="Дээд дүн" numeric />
+            </View>
+            <View style={styles.row}>
+              <RangeInput value={fromText} onChangeText={setFromText} placeholder="Эхлэх YYYY-MM-DD" />
+              <RangeInput value={toText} onChangeText={setToText} placeholder="Дуусах YYYY-MM-DD" />
+            </View>
+            {minText || maxText || fromText || toText ? (
+              <Pressable accessibilityRole="button" onPress={clearRange} style={styles.more}>
+                <Text style={styles.moreText}>Дүн, огноог цэвэрлэх</Text>
+              </Pressable>
+            ) : null}
           </>
         ) : null}
       </View>
@@ -148,7 +178,30 @@ export default function TransactionsScreen() {
   );
 }
 
+function toAmount(text: string): number | undefined {
+  if (!text.trim()) return undefined;
+  const n = parseAmount(text);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
+function validDate(text: string): string | undefined {
+  return text.trim() && !validateDate(text.trim()) ? text.trim() : undefined;
+}
+
+function RangeInput({ numeric, ...props }: { value: string; onChangeText: (t: string) => void; placeholder: string; numeric?: boolean }) {
+  return (
+    <TextInput
+      {...props}
+      keyboardType={numeric ? 'numeric' : 'numbers-and-punctuation'}
+      placeholderTextColor={colors.muted}
+      style={[styles.search, styles.half]}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: 8 },
+  half: { flex: 1, fontSize: 14 },
   filters: { paddingHorizontal: 16 },
   search: {
     backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
