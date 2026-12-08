@@ -23,7 +23,7 @@ export default function PremiumScreen() {
 
   // Webhook төлөвийг өөрчлөхөд жагсаалт ба premium тэмдэг шууд шинэчлэгдэнэ
   const onChange = useRef(() => {});
-  onChange.current = () => { reload(); refreshProfile(); };
+  useEffect(() => { onChange.current = () => { reload(); refreshProfile(); }; });
   useEffect(() => {
     if (!userId) return;
     return watchMyOrders(userId, () => onChange.current());
@@ -34,7 +34,7 @@ export default function PremiumScreen() {
     try {
       const url = await startCheckout(plan);
       if (Platform.OS === 'web') {
-        window.location.href = url;
+        window.location.assign(url);
         return;
       }
       await WebBrowser.openBrowserAsync(url); // хаагдахад энд буцаж ирнэ
