@@ -55,6 +55,7 @@ export interface Transaction {
   note: string;
   occurred_at: string; // YYYY-MM-DD
   created_at: string;
+  receipt_path: string | null; // Storage: receipts/<user_id>/<id>.jpg
   // join-оор ирэх өгөгдөл
   category?: Pick<Category, 'id' | 'name' | 'icon' | 'color'> | null;
   account?: Pick<Account, 'id' | 'name' | 'currency'> | null;

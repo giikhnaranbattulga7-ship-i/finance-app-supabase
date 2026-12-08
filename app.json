@@ -38,6 +38,14 @@
         {
           "color": "#00BA7C"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Баримтын зургийг гүйлгээнд хавсаргахын тулд зургийн цомог руу хандана.",
+          "cameraPermission": "Баримтын зургийг авахын тулд камер ашиглана.",
+          "microphonePermission": false
+        }
       ]
     ],
     "scheme": "financeapp",
