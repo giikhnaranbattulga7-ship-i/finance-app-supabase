@@ -2,11 +2,22 @@
 // Нууц түлхүүр зөвхөн Supabase function secrets-д: STRIPE_SECRET_KEY.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@17';
-import { corsHeaders, json } from '../_shared/cors.ts';
 
-const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
-  httpClient: Stripe.createFetchHttpClient(),
-});
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
+const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY');
+const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY, { httpClient: Stripe.createFetchHttpClient() }) : null;
 
 // Үнийг сервер дээр тогтооно. Апп-аас ирсэн дүнд итгэхгүй.
 const PLANS = {
@@ -20,6 +31,7 @@ const APP_URL = Deno.env.get('APP_URL') ?? 'https://z-money-giikhnaran.vercel.ap
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+  if (!stripe) return json({ error: 'Төлбөрийн тохиргоо дутуу (STRIPE_SECRET_KEY)' }, 500);
 
   // Хэрэглэгчийн JWT-ээр client үүсгэнэ → RLS хэрэглэгчийн эрхээр ажиллана
   const authHeader = req.headers.get('Authorization') ?? '';

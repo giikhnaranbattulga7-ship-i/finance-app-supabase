@@ -4,13 +4,14 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@17';
 
-const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!, {
-  httpClient: Stripe.createFetchHttpClient(),
-});
+const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY');
+const WEBHOOK_SECRET = Deno.env.get('STRIPE_WEBHOOK_SECRET');
+const stripe = STRIPE_KEY ? new Stripe(STRIPE_KEY, { httpClient: Stripe.createFetchHttpClient() }) : null;
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 Deno.serve(async (req) => {
+  if (!stripe || !WEBHOOK_SECRET) return new Response('Stripe secrets missing', { status: 500 });
   const signature = req.headers.get('stripe-signature');
   if (!signature) return new Response('Missing signature', { status: 400 });
 
@@ -18,7 +19,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.text(); // гарын үсэг шалгахад түүхий текст хэрэгтэй
     event = await stripe.webhooks.constructEventAsync(
-      body, signature, Deno.env.get('STRIPE_WEBHOOK_SECRET')!, undefined, cryptoProvider,
+      body, signature, WEBHOOK_SECRET, undefined, cryptoProvider,
     );
   } catch (e) {
     return new Response(`Bad signature: ${(e as Error).message}`, { status: 400 });
