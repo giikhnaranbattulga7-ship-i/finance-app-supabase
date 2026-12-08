@@ -49,7 +49,6 @@ function RootNavigator() {
 
       {/* Нууц үг сэргээх линкээс орох дэлгэц — үргэлж нээлттэй */}
       <Stack.Screen name="reset-password" options={{ headerShown: true, title: 'Шинэ нууц үг', headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text }} />
-      <Stack.Screen name="preview-synthetic" options={{ headerShown: true, title: 'Синтетик харагдац', headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text }} />
     </Stack>
   );
 }
